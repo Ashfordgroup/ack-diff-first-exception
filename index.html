@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ack Diff — First Exception | The Buyer's Edge</title>
+<meta name="description" content="Free local tool: compare a purchase order with the supplier's acknowledgement, line by line, and get the first exception to send back. Nothing is uploaded.">
+<style>
+  body { font-family: Georgia, 'Times New Roman', serif; margin: 0; background: #faf8f4; color: #1c1a17; }
+  main { max-width: 880px; margin: 0 auto; padding: 24px 18px 48px; }
+  h1 { font-size: 1.7rem; margin-bottom: 4px; }
+  h2 { font-size: 1.15rem; margin-top: 28px; }
+  p, li { line-height: 1.55; }
+  .sub { color: #55504a; margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+  th, td { border: 1px solid #d8d2c8; padding: 4px; background: #fff; }
+  th { background: #efe9df; text-align: left; }
+  input { width: 100%; box-sizing: border-box; padding: 5px; font-size: 0.85rem; border: 1px solid #b9b2a6; border-radius: 3px; }
+  button { background: #1c1a17; color: #fff; border: 0; padding: 10px 18px; font-size: 1rem; border-radius: 4px; cursor: pointer; margin: 14px 8px 0 0; }
+  button.secondary { background: #fff; color: #1c1a17; border: 1px solid #1c1a17; }
+  #result { background: #fff; border: 1px solid #d8d2c8; border-radius: 6px; padding: 14px 18px; margin-top: 18px; display: none; }
+  #reply { width: 100%; box-sizing: border-box; min-height: 70px; }
+  .fine { font-size: 0.85rem; color: #55504a; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+<h1>Ack Diff — First Exception</h1>
+<p class="sub">From The Buyer's Edge. Free. Runs in your browser — nothing you type is uploaded, stored, or sent anywhere.</p>
+
+<p>An order acknowledgement is where a purchase order quietly changes: a price a few cents higher, a promise date past your need date, a quantity a little short, terms worded the supplier's way. Reading two documents side by side catches some of it. This tool does the arithmetic instead. Type the PO values and the acknowledgement values for each line, and it lists every difference it finds — part, quantity, date, price, terms — ranked so the first one to send back is at the top, with a reply line you can copy.</p>
+
+<p>It works for a small shop where one buyer checks acknowledgements between other jobs, and for a medium shop where a purchasing team wants the same first check on every order before it reaches the ERP. It does not connect to any ERP, read PDFs, or accept anything on your behalf. You stay the buyer; this is the second pair of eyes on the numbers.</p>
+
+<h2>Your order</h2>
+<label>PO number (optional, used only in the reply line)<br><input id="ponum" type="text" style="max-width:300px"></label>
+
+<div class="scroll">
+<table id="lines">
+<thead><tr>
+<th>Line</th><th>PO part</th><th>Ack part</th><th>PO qty</th><th>Ack qty</th>
+<th>PO price</th><th>Ack price</th><th>Need date</th><th>Ack promise date</th><th>PO terms</th><th>Ack terms</th>
+</tr></thead>
+<tbody></tbody>
+</table>
+</div>
+<button id="add" class="secondary" type="button">Add a line</button>
+<button id="demo" class="secondary" type="button">Load the worked example</button>
+<button id="run" type="button">Compare</button>
+
+<div id="result">
+<h2 id="verdict"></h2>
+<ol id="exceptions"></ol>
+<p id="replabel"><strong>Reply line for the first exception:</strong></p>
+<textarea id="reply" readonly></textarea>
+</div>
+
+<h2>How the ranking works</h2>
+<p>A wrong part stops everything, so part differences rank first. A short quantity is next, then a promise date past the need date (the later, the higher within its group), then a price increase ranked by its extended difference on the confirmed quantity, then a terms change. That order is a working rule, not a law: if a small price difference matters more to you than a one-day slip, send that one back first. The full list is always shown, so nothing is hidden by the ranking.</p>
+
+<h2>Worked example</h2>
+<p>Load the worked example above: line 2 confirms 480 of 500 ordered and promises five days past the need date; line 3 raises the unit price from $12.40 to $12.85 on 200 units, an extended difference of $90.00. The quantity shortage ranks first because a short shipment stops production in a way a correctable price line does not.</p>
+
+<h2>Questions</h2>
+<p><strong>Does anything leave my computer?</strong> No. The comparison runs in this page. There is no account, no upload, and no tracking.</p>
+<p><strong>Does it read my acknowledgement PDF?</strong> No. You type the values. Tools that extract PDFs exist; this one's job is the comparison and the ranking, on numbers you have already read once.</p>
+<p><strong>Does a clean result mean I should accept?</strong> It means the fields you entered match. Quality clauses, revision levels, and anything you did not enter still need your own check before you accept an acknowledgement.</p>
+<p><strong>What does it cost?</strong> Nothing. It is a free tool from The Buyer's Edge, a newsletter for buyers at small and medium manufacturers.</p>
+
+<p class="fine">Planning aid only — not legal, contract, or professional advice. Prices, dates, and terms are the ones you enter; this page holds no live market data and makes no claim about what any supplier will do. The Buyer's Edge is not affiliated with any ERP vendor. Last updated December 17, 2026.</p>
+</main>
+<script src="core.js"></script>
+<script>
+var tbody = document.querySelector('#lines tbody');
+function addRow(vals) {
+  var tr = document.createElement('tr');
+  var n = tbody.rows.length + 1;
+  var fields = ['poPart','ackPart','poQty','ackQty','poPrice','ackPrice','needDate','ackDate','poTerms','ackTerms'];
+  var types = { poQty:'number', ackQty:'number', poPrice:'number', ackPrice:'number', needDate:'date', ackDate:'date' };
+  var html = '<td>' + n + '</td>';
+  fields.forEach(function (f) {
+    html += '<td><input data-f="' + f + '" type="' + (types[f] || 'text') + '" step="any"></td>';
+  });
+  tr.innerHTML = html;
+  tbody.appendChild(tr);
+  if (vals) fields.forEach(function (f) {
+    var el = tr.querySelector('[data-f="' + f + '"]');
+    if (vals[f] !== undefined) el.value = vals[f];
+  });
+}
+for (var i = 0; i < 3; i++) addRow();
+document.getElementById('add').addEventListener('click', function () { addRow(); });
+document.getElementById('demo').addEventListener('click', function () {
+  while (tbody.rows.length) tbody.deleteRow(0);
+  addRow({ poPart:'BRG-6204', ackPart:'BRG-6204', poQty:100, ackQty:100, poPrice:'8.20', ackPrice:'8.20', needDate:'2027-01-10', ackDate:'2027-01-10', poTerms:'Net 30', ackTerms:'Net 30' });
+  addRow({ poPart:'PLT-250', ackPart:'PLT-250', poQty:500, ackQty:480, poPrice:'3.10', ackPrice:'3.10', needDate:'2027-01-12', ackDate:'2027-01-17', poTerms:'Net 30', ackTerms:'Net 30' });
+  addRow({ poPart:'SCR-M6', ackPart:'SCR-M6', poQty:200, ackQty:200, poPrice:'12.40', ackPrice:'12.85', needDate:'2027-01-15', ackDate:'2027-01-15', poTerms:'Net 30', ackTerms:'Net 30' });
+});
+document.getElementById('run').addEventListener('click', function () {
+  var lines = [];
+  for (var r = 0; r < tbody.rows.length; r++) {
+    var row = {}, any = false;
+    tbody.rows[r].querySelectorAll('input').forEach(function (el) {
+      row[el.getAttribute('data-f')] = el.value;
+      if (el.value) any = true;
+    });
+    if (any) lines.push(row);
+  }
+  var ex = AckDiff.compare(lines);
+  var box = document.getElementById('result');
+  box.style.display = 'block';
+  var list = document.getElementById('exceptions');
+  list.innerHTML = '';
+  if (!ex.length) {
+    document.getElementById('verdict').textContent = 'No differences in the fields you entered.';
+    document.getElementById('replabel').style.display = 'none';
+    document.getElementById('reply').style.display = 'none';
+    return;
+  }
+  document.getElementById('verdict').textContent = ex.length + (ex.length === 1 ? ' difference found.' : ' differences found.') + ' First exception is first.';
+  document.getElementById('replabel').style.display = '';
+  var reply = document.getElementById('reply');
+  reply.style.display = '';
+  ex.forEach(function (e) {
+    var li = document.createElement('li');
+    li.textContent = 'Line ' + e.line + ' — ' + e.detail;
+    list.appendChild(li);
+  });
+  reply.value = AckDiff.replyLine(ex[0], document.getElementById('ponum').value.trim());
+});
+</script>
+</body>
+</html>
